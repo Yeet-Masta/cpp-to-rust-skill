@@ -1,6 +1,6 @@
 # Sources
 
-Last updated: 2026-02-27
+Last updated: 2026-12-30
 
 ## Rust language and ecosystem
 
@@ -15,13 +15,14 @@ Last updated: 2026-02-27
 ## C++ to Rust interop and migration tooling
 
 - cxx (safe bidirectional C++/Rust interop): [github.com/dtolnay/cxx](https://github.com/dtolnay/cxx)
+- cxx error handling (exceptions, `Result`, panics): [cxx.rs/binding/result.html](https://cxx.rs/binding/result.html)
 - autocxx (auto-generate safe CXX wrappers from C++ headers): [github.com/google/autocxx](https://github.com/google/autocxx)
 - bindgen (generate Rust FFI bindings from C/C++ headers): [github.com/rust-lang/rust-bindgen](https://github.com/rust-lang/rust-bindgen)
 - cbindgen (generate C/C++ headers from Rust): [github.com/mozilla/cbindgen](https://github.com/mozilla/cbindgen)
 - C2Rust (transpile C to Rust, C99 only): [github.com/immunant/c2rust](https://github.com/immunant/c2rust)
 - Crubit (Google, bidirectional bindings, experimental): [github.com/google/crubit](https://github.com/google/crubit)
 - Diplomat (IDL-based multi-language FFI from Rust): [github.com/rust-diplomat/diplomat](https://github.com/rust-diplomat/diplomat)
-- cargo-c (build Rust as C-compatible library): [github.com/nickel-org/cargo-c](https://github.com/nickel-org/cargo-c)
+- cargo-c (build Rust as C-compatible library): [github.com/lu-zero/cargo-c](https://github.com/lu-zero/cargo-c)
 
 ## Build system integration
 
@@ -51,6 +52,7 @@ Last updated: 2026-02-27
 - Rayon (data-parallel, work-stealing): [github.com/rayon-rs/rayon](https://github.com/rayon-rs/rayon)
 - Crossbeam (scoped threads, channels, epoch GC): [github.com/crossbeam-rs/crossbeam](https://github.com/crossbeam-rs/crossbeam)
 - Tokio (async runtime): [tokio.rs](https://tokio.rs/)
+- Tokio on choosing a mutex: [docs.rs/tokio](https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html)
 
 ## Interoperability initiative
 
@@ -61,7 +63,7 @@ Last updated: 2026-02-27
 
 - Google Android Rust adoption: [security.googleblog.com (Nov 2025)](https://security.googleblog.com/2025/11/rust-in-android-move-fast-fix-things.html)
 - Chromium Rust/C++ interop: [chromium.org/memory-safety](https://www.chromium.org/Home/chromium-security/memory-safety/rust-and-c-interoperability/)
-- Cloudflare Pingora: [github.com/cloudflare/pingora](https://github.com/cloudflare/pingora)
+- Cloudflare Pingora: [github.com/cloudflare/pingora](https://github.com/cloudflare/pingora), performance figures: [blog.cloudflare.com](https://blog.cloudflare.com/how-we-built-pingora-the-proxy-that-connects-cloudflare-to-the-internet/)
 - Meta C to Rust on mobile: [engineering.fb.com (Jul 2025)](https://engineering.fb.com/2025/07/01/developer-tools/an-inside-look-at-metas-transition-from-c-to-rust-on-mobile/)
 - ClickHouse Rust integration: [clickhouse.com/blog/rust](https://clickhouse.com/blog/rust)
 - Mozilla Stylo (integrating Rust in Firefox): [manishearth.github.io](https://manishearth.github.io/blog/2021/02/22/integrating-rust-and-c-plus-plus-in-firefox/)

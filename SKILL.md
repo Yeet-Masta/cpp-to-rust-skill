@@ -23,9 +23,10 @@ Load [porting-playbook.md](./references/porting-playbook.md) for the full phase-
 2. Add corpus/golden tests for binary formats and protocol behavior.
 3. Add benchmarks for throughput, latency, allocations, and memory.
 4. Add differential tests that run both C++ and Rust implementations on the same inputs and compare outputs.
-5. Treat this harness as the migration gate; avoid semantic rewrites without baseline evidence.
+5. Cover silent behavior differences: integer overflow, narrowing casts, float-to-int conversion, destruction order, and hash iteration order.
+6. Treat this harness as the migration gate; avoid semantic rewrites without baseline evidence.
 
-Load [perf-and-parity.md](./references/perf-and-parity.md) for test gates, differential testing strategy, and sanitizer integration.
+Load [perf-and-parity.md](./references/perf-and-parity.md) for test gates, the behavior-difference table, differential testing strategy, and sanitizer integration.
 
 ## Set Up the Mixed Build System
 
@@ -57,7 +58,7 @@ Load [advanced-pattern-map.md](./references/advanced-pattern-map.md) for templat
 2. Prefer channels (`crossbeam::channel`, `mpsc`) over `Arc<Mutex<T>>` for thread communication.
 3. Map C++ thread pools to Rayon (data-parallel) or Crossbeam (scoped threads).
 4. Map C++20 coroutines to Rust `async`/`await` with a single runtime (Tokio by default). Do not mix runtimes.
-5. Never hold a `std::sync::MutexGuard` across an `.await` point. Use `tokio::sync::Mutex` in async code.
+5. Never hold a `std::sync::MutexGuard` across an `.await` point. Use `std::sync::Mutex` for short sections without `.await`, and `tokio::sync::Mutex` only when the lock must span one.
 6. Do not expose Rust futures across FFI. Use blocking wrappers or callback APIs at the boundary.
 
 Load [concurrency-porting.md](./references/concurrency-porting.md) for the full concurrency pattern map.
@@ -73,13 +74,15 @@ Load [concurrency-porting.md](./references/concurrency-porting.md) for the full 
 
 1. Keep `unsafe` localized behind safe Rust APIs.
 2. Document invariants above every `unsafe` block with `// SAFETY:` comments.
-3. Catch panics at every FFI entry point with `std::panic::catch_unwind`. Unwinding across FFI is undefined behavior.
-4. Define ownership transfer explicitly for every cross-language pointer.
-5. Use `#[repr(C)]` on all types shared across FFI. Never pass `Vec`, `String`, or `Box` directly.
-6. Handle platform-specific linking (stdc++ on Linux, c++ on macOS, MSVCRT on Windows).
-7. Use FFI only as a transition seam, not a permanent architecture default.
+3. Choose a binding tool first: `cxx` for C++ <-> Rust seams, `bindgen`/`cbindgen` for C APIs.
+4. Choose one panic policy: `catch_unwind` at every FFI entry point to return errors, or `panic = "abort"` to end the process. They do not work together.
+5. Never let C++ exceptions unwind into Rust. Catch them on the C++ side or declare the function as returning `Result` in `cxx`.
+6. Define ownership transfer explicitly for every cross-language pointer.
+7. In hand-written FFI, use `#[repr(C)]` on all shared types and never pass `Vec`, `String`, or `Box` directly.
+8. Handle platform-specific linking (stdc++ on Linux, c++ on macOS, MSVCRT on Windows).
+9. Use FFI only as a transition seam, not a permanent architecture default.
 
-Load [ffi-and-unsafe-boundaries.md](./references/ffi-and-unsafe-boundaries.md) for boundary rules, ABI details, and platform linking.
+Load [ffi-and-unsafe-boundaries.md](./references/ffi-and-unsafe-boundaries.md) for tool selection, boundary rules, panic and exception handling, ABI details, and platform linking.
 
 ## Avoid Known Anti-Patterns
 
@@ -93,11 +96,11 @@ Load [advanced-pattern-map.md](./references/advanced-pattern-map.md) for the ful
 
 ## Avoid Performance Traps
 
-1. Always benchmark in `--release` mode. Debug Rust is 10-100x slower due to unoptimized iterators.
+1. Always benchmark in `--release` mode. Debug Rust can be an order of magnitude or more slower due to unoptimized iterators.
 2. Watch for excessive `.clone()` calls — each one is a hidden heap allocation.
 3. Box large enum variants to prevent size bloat across all variants.
 4. Use iterators instead of indexed loops to avoid bounds-checking overhead.
-5. Batch FFI calls to avoid per-call overhead (4x for simple types, negligible for bulk data).
+5. Batch FFI calls to avoid per-call overhead (highest for tiny functions, negligible for bulk data).
 6. Match global allocator to the C++ version if allocation behavior matters (jemalloc, tcmalloc).
 7. Validate UTF-8 once at the FFI boundary, not on every string conversion.
 
@@ -115,21 +118,13 @@ Load [performance-traps.md](./references/performance-traps.md) for the full perf
 ## Define Completion Gates
 
 1. Functional parity: all characterization, differential, and new Rust tests pass.
-2. Safety parity: `unsafe` blocks are minimal, documented, and reviewed. Miri passes on unsafe code.
+2. Safety parity: `unsafe` blocks are minimal, documented, and reviewed. Miri passes on pure-Rust unsafe code, and sanitizers pass on the FFI boundary (Miri cannot run C++).
 3. Performance parity: no regressions beyond agreed thresholds. Benchmarked in release mode with Criterion.
 4. Operability parity: logging, metrics, and error observability preserved.
 5. Maintenance parity: public Rust APIs are documented and idiomatic.
 6. Supply chain: dependencies audited with `cargo-audit` and `cargo-deny`.
 7. Build system: mixed build compiles cleanly with matching sanitizer and profile flags.
 
-## Use References Intentionally
+## Sources
 
-1. Load [porting-playbook.md](./references/porting-playbook.md) for migration sequencing and deliverables.
-2. Load [cpp-rust-pattern-map.md](./references/cpp-rust-pattern-map.md) for basic construct-level translation.
-3. Load [advanced-pattern-map.md](./references/advanced-pattern-map.md) for templates, RTTI, macros, move semantics, and anti-patterns.
-4. Load [ffi-and-unsafe-boundaries.md](./references/ffi-and-unsafe-boundaries.md) for FFI safety, ABI, and platform linking.
-5. Load [concurrency-porting.md](./references/concurrency-porting.md) for thread, async, and atomics porting.
-6. Load [build-system-integration.md](./references/build-system-integration.md) for CMake, Bazel, and Cargo integration.
-7. Load [performance-traps.md](./references/performance-traps.md) for Rust-specific performance pitfalls.
-8. Load [perf-and-parity.md](./references/perf-and-parity.md) for test/bench gating and differential testing.
-9. Load [sources.md](./references/sources.md) for canonical language, tooling, and case study references.
+Load [sources.md](./references/sources.md) for canonical language, tooling, and case study references.

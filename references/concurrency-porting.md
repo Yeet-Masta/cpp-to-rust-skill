@@ -49,10 +49,10 @@ Do NOT work around `Send`/`Sync` errors with `unsafe impl Send` unless you can f
 |---|---|---|
 | Manual thread pool / `std::async` | **Rayon** (`rayon::ThreadPool`) | Data-parallel workloads, parallel iterators |
 | OpenMP `#pragma omp parallel for` | **Rayon** `par_iter()` | Drop-in parallel iteration with work-stealing |
-| Custom task queue | **Crossbeam** scoped threads + channels | Fine-grained task control with scoped lifetimes |
+| Custom task queue | `std::thread::scope` + channels (std or Crossbeam) | Fine-grained task control with scoped lifetimes |
 | `std::thread::hardware_concurrency` | `std::thread::available_parallelism` | Same purpose |
 
-Rayon's work-stealing outperforms manual pools by 15-25% on irregular workloads.
+Rayon's work-stealing suits irregular workloads. Benchmark it against the existing pool before switching.
 
 ### Shared Ownership
 
@@ -69,7 +69,7 @@ Rayon's work-stealing outperforms manual pools by 15-25% on irregular workloads.
 |---|---|---|
 | Custom queue + mutex + condvar | `std::sync::mpsc::channel` | Multi-producer, single-consumer. Stdlib. |
 | Lock-free MPMC queue | `crossbeam::channel` | High-performance bounded/unbounded MPMC. |
-| `std::promise` / `std::future` | `oneshot::channel` (tokio or crossbeam) | Single-value delivery. |
+| `std::promise` / `std::future` | `tokio::sync::oneshot` or the `oneshot` crate; in sync code, `mpsc::sync_channel(1)` | Single-value delivery. |
 
 **Prefer channels over shared state.** Channels make ownership transfer explicit and eliminate lock contention.
 
@@ -80,7 +80,7 @@ These are fundamentally different models.
 | Aspect | C++20 Coroutines | Rust async/await |
 |---|---|---|
 | Model | Compiler transforms into coroutine frame (heap-allocated by default) | Compiler generates a state-machine `Future` (zero-allocation by default) |
-| Executor | Not provided; bring your own | Runtime-specific: Tokio, async-std, smol |
+| Executor | Not provided; bring your own | Runtime-specific: Tokio, smol (`async-std` is deprecated in favor of `smol`) |
 | Cancellation | Implementation-defined | Drop the future = cancel |
 | Thread affinity | No built-in concept | `Send` bounds control thread migration |
 | Overhead | Heap allocation per coroutine frame | No allocation unless boxed (`Box<dyn Future>`) |
@@ -97,7 +97,9 @@ These are fundamentally different models.
 
 1. Rust futures are lazy (nothing happens until polled). C++ coroutines may begin execution immediately.
 2. `Send` + `Sync` bounds on futures create friction when porting C++ coroutines that freely share state across suspension points.
-3. Holding a `MutexGuard` across an `.await` point causes deadlocks. Use `tokio::sync::Mutex` (not `std::sync::Mutex`) in async code.
+3. Holding a `std::sync::MutexGuard` across an `.await` point can deadlock, and makes the future non-`Send`. Choose the lock by critical section:
+   - No `.await` while locked: use `std::sync::Mutex`. It is faster and Tokio's own docs prefer it.
+   - Lock must be held across `.await`: use `tokio::sync::Mutex`, or give the resource to one task and send it messages.
 
 ## Anti-Patterns to Avoid
 
@@ -118,4 +120,4 @@ The single most common mistake when porting C++ shared-state concurrency. Teams 
 
 ### Blocking Inside Async
 
-Calling blocking I/O or `std::sync::Mutex::lock` inside an `async fn` blocks the runtime thread. Use `tokio::task::spawn_blocking` or `tokio::sync::Mutex`.
+Calling blocking I/O or long CPU work inside an `async fn` blocks the runtime thread. Use `tokio::task::spawn_blocking`. Briefly locking a `std::sync::Mutex` is fine; holding it for long or heavily contended work is not.

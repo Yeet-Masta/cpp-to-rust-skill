@@ -31,7 +31,7 @@ Use `&str` instead of `&String`, `&[T]` instead of `&Vec<T>`, and `&Path` instea
 
 ## Trap 2: Debug-Mode Iterator Overhead
 
-Rust iterators are zero-cost in release mode (LLVM inlines and optimizes them). In debug mode, iterators are NOT inlined and carry significant overhead — often 10-100x slower than equivalent C++ loops.
+Rust iterators are zero-cost in release mode (LLVM inlines and optimizes them). In debug mode, iterators are NOT inlined and carry significant overhead — often an order of magnitude or more slower than optimized C++ loops.
 
 ### Impact
 
@@ -55,13 +55,13 @@ opt-level = 2  # Optimize dependencies fully even in dev
 Rust enums carry a discriminant tag. All variants occupy the size of the largest variant.
 
 ```rust
-// This enum is 24 bytes because of LargeVariant
+// LargeVariant makes every value of this enum 1032 bytes on 64-bit targets
 enum Message {
     Ping,                           // 0 bytes payload
     Text(String),                   // 24 bytes payload
     LargeVariant([u8; 1024]),       // 1024 bytes payload  <-- inflates ALL variants
 }
-// sizeof Message = 1024 + discriminant
+// size_of::<Message>() == 1032
 ```
 
 ### Niche Optimization
@@ -85,12 +85,12 @@ enum Message {
     Text(String),
     LargeVariant(Box<[u8; 1024]>),  // Now 8 bytes (pointer)
 }
-// sizeof Message = 24 + discriminant
+// size_of::<Message>() == 24: the discriminant fits in a niche inside String
 ```
 
 ## Trap 4: Bounds Checking in Hot Loops
 
-Rust performs bounds checking on every `slice[index]` access. In tight inner loops over large arrays, this is measurable (5-15% overhead vs unchecked C++ access).
+Rust performs bounds checking on every `slice[index]` access. In tight inner loops over large arrays, this can be measurable, mostly because it blocks vectorization. LLVM removes many checks, so profile first.
 
 ### Fixes (in order of preference)
 
@@ -130,13 +130,15 @@ for val in window {               // no further checks
 
 ## Trap 5: FFI Call Overhead
 
-CXX bridge overhead varies by operation type:
+FFI calls are ordinary function calls, but they normally cannot be inlined across languages. The relative cost depends on how much work each call does:
 
-| Operation | Overhead vs native | Notes |
+| Operation | Relative cost | Notes |
 |---|---|---|
-| Simple int pass/return | ~4x | Significant for high-frequency calls |
-| String processing | ~1.3x | Moderate |
-| Vector/bulk data | ~1.05x | Negligible |
+| Tiny functions (int pass/return) | High | Lost inlining dominates in hot loops |
+| String processing | Moderate | Conversion and validation add cost |
+| Vector/bulk data | Low | Call cost is spread over the data |
+
+Measure on your own workload rather than assuming a fixed multiplier.
 
 ### Fix
 
@@ -163,19 +165,23 @@ let mut buf = Vec::with_capacity(expected_size);
 
 Rust uses the system allocator by default. If the C++ code relied on jemalloc or tcmalloc, switch explicitly:
 
-```rust
-// Cargo.toml
+```toml
+# Cargo.toml
 [dependencies]
-tikv-jemallocator = "0.6"
+tikv-jemallocator = "0.8"
+```
 
-// main.rs or lib.rs
+```rust
+// main.rs
 #[global_allocator]
-static GLOBAL: tikv_jemalloc::Jemalloc = tikv_jemalloc::Jemalloc;
+static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
 ```
 
 ### Box vs Stack
 
-`Box<T>` always heap-allocates. C++ compilers sometimes elide `new` via NRVO (Named Return Value Optimization). Rust also has NRVO but does not guarantee it. Profile if heap allocation frequency is higher than expected.
+`Box<T>` heap-allocates, as `std::make_unique` does (the optimizer may remove either). Return values directly instead of boxing them out of C++ habit.
+
+C++17 guarantees copy elision when returning a temporary; Rust does not guarantee that large moves are elided. `Box::new([0u8; LARGE])` can build the array on the stack first and overflow it. Use `vec![0u8; LARGE].into_boxed_slice()` instead.
 
 ## Trap 7: String Handling
 
@@ -187,7 +193,7 @@ UTF-8 validation on every conversion from C++ strings is an O(n) cost that did n
 
 ### Fix
 
-1. Use `String::from_utf8_unchecked` in unsafe blocks when the C++ side guarantees UTF-8 encoding.
+1. Use `String::from_utf8_unchecked` only when the C++ side provably guarantees UTF-8 and profiling shows validation matters. Invalid input is undefined behavior.
 2. Use `&[u8]` / `Vec<u8>` for binary data that is not text.
 3. Use `OsStr`/`OsString` for filesystem paths and platform strings.
 4. Avoid repeated validation — validate once at the FFI boundary, then use `&str` internally.

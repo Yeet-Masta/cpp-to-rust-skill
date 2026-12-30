@@ -22,8 +22,8 @@ cpp-to-rust-skill/
     ├── concurrency-porting.md       ← atomics, async/await, thread pools, Send/Sync
     ├── cpp-rust-pattern-map.md      ← basic + advanced construct translation tables
     ├── cross-agent.md               ← cross-agent adapter design rules
-    ├── ffi-and-unsafe-boundaries.md ← FFI safety, ABI, symbol mangling, panic handling
-    ├── perf-and-parity.md           ← test gates, differential testing, sanitizer integration
+    ├── ffi-and-unsafe-boundaries.md ← FFI safety, binding tool choice, ABI, panics and exceptions
+    ├── perf-and-parity.md           ← test gates, behavior differences, differential testing, sanitizers
     ├── performance-traps.md         ← cloning, iterators, enum bloat, FFI overhead, allocations
     ├── porting-playbook.md          ← phase-by-phase migration workflow
     └── sources.md                   ← 40+ tools, crates, case studies, and references
@@ -31,11 +31,13 @@ cpp-to-rust-skill/
 
 ## Skill files
 
-- `SKILL.md`: canonical operational instructions (12 sections covering scope, testing, build systems, idiomatic design, concurrency, FFI, anti-patterns, performance, and completion gates)
+- `SKILL.md`: canonical operational instructions (covering scope, testing, build systems, idiomatic design, concurrency, FFI, anti-patterns, performance, and completion gates)
 - `references/`: supporting migration guidance, pattern maps, and checklists
 - `agents/openai.yaml`: optional metadata for skill catalogs that support it
 
 ## Cross-agent adapters
+
+These files guide agents that edit this repository.
 
 - `AGENTS.md`: generic shared agent guidance
 - `CLAUDE.md`: Claude adapter (imports `AGENTS.md`)
@@ -47,20 +49,28 @@ cpp-to-rust-skill/
 
 ```bash
 mkdir -p ~/.codex/skills/cpp-to-rust-port
-cp -R ./* ~/.codex/skills/cpp-to-rust-port/
+cp -R SKILL.md references agents ~/.codex/skills/cpp-to-rust-port/
 ```
 
 Then invoke the skill with prompts like `Use $cpp-to-rust-port to migrate this C++ module to Rust.`
 
 ### Claude Code
 
-1. Copy `AGENTS.md` and `CLAUDE.md` into the target project root.
-2. Keep `SKILL.md` and `references/` available in the same repo for detailed guidance.
+Install for all your projects:
+
+```bash
+mkdir -p ~/.claude/skills/cpp-to-rust-port
+cp -R SKILL.md references ~/.claude/skills/cpp-to-rust-port/
+```
+
+To share it with one project's team instead, copy the same files to `.claude/skills/cpp-to-rust-port/` in that repository. Claude loads the skill when a request matches its description, or you can run `/cpp-to-rust-port`.
 
 ### Gemini CLI
 
-1. Copy `AGENTS.md` and `GEMINI.md` into the target project root.
-2. Keep `SKILL.md` and `references/` available in the same repo for detailed guidance.
+1. Copy `SKILL.md` and `references/` into the target project, for example under `docs/cpp-to-rust-port/`.
+2. In the project's own `GEMINI.md`, add a line telling the agent to follow that `SKILL.md` for C++ to Rust work.
+
+`AGENTS.md`, `CLAUDE.md`, and `GEMINI.md` in this repository are for maintaining the skill itself. Do not copy them into target projects.
 
 ## Design goals
 

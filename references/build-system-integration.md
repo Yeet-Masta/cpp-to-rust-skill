@@ -23,7 +23,7 @@ include(FetchContent)
 FetchContent_Declare(
     Corrosion
     GIT_REPOSITORY https://github.com/corrosion-rs/corrosion.git
-    GIT_TAG v0.5
+    GIT_TAG v0.6.1  # check for the latest release
 )
 FetchContent_MakeAvailable(Corrosion)
 
@@ -36,11 +36,15 @@ target_link_libraries(my_cpp_target PRIVATE my_rust_crate)
 1. Platform-dependent C++ stdlib linking. Add to `build.rs`:
 
 ```rust
-#[cfg(target_os = "macos")]
-println!("cargo:rustc-link-lib=dylib=c++");
-#[cfg(target_os = "linux")]
-println!("cargo:rustc-link-lib=dylib=stdc++");
+let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
+match target_os.as_str() {
+    "macos" => println!("cargo:rustc-link-lib=dylib=c++"),
+    "linux" => println!("cargo:rustc-link-lib=dylib=stdc++"),
+    _ => {} // MSVC links its C++ runtime automatically
+}
 ```
+
+   Do not use `#[cfg(target_os = ...)]` here: build scripts are compiled for the host, so it picks the wrong library when cross-compiling. The `cc` crate with `.cpp(true)` already emits this link line for you.
 
 2. CMake's built-in Rust support is limited. Prefer Corrosion over `ExternalProject_Add`.
 3. Debug/release profile mismatches between CMake and Cargo cause linker errors. Ensure both use the same optimization level.
@@ -118,6 +122,8 @@ crate-type = ["staticlib", "cdylib"]
 ## Sanitizer Integration in Mixed Builds
 
 When C++ and Rust coexist, both must be compiled with sanitizers. If Rust initializes memory that C++ later reads, the C++ memory sanitizer must know the memory is valid.
+
+`-Zsanitizer` is an unstable flag, so sanitizer jobs need a nightly toolchain. Keep the project pinned to stable and use a separate, date-pinned nightly in the sanitizer CI job only.
 
 1. Pass `-Zsanitizer=address` to rustc alongside `-fsanitize=address` in CFLAGS/CXXFLAGS.
 2. Link against the same sanitizer runtime (compiler-rt vs libasan).

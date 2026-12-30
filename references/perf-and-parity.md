@@ -28,6 +28,26 @@ fuzz_target!(|data: &[u8]| {
 });
 ```
 
+## Silent Behavior Differences
+
+These compile cleanly and pass simple tests, but change behavior. Add characterization tests for each one the module relies on.
+
+| Area | C++ | Rust | Porting action |
+|---|---|---|---|
+| Signed overflow | Undefined behavior | Panics in debug, wraps in release (by default) | Choose `checked_*`, `wrapping_*`, or `saturating_*` explicitly |
+| Unsigned overflow | Wraps | Panics in debug, wraps in release (by default) | Use `wrapping_*` where C++ relied on it (hashes, checksums) |
+| Oversized shift | Undefined behavior | Panics in debug, masks the shift amount in release | Use `checked_shl` or `wrapping_shl` |
+| Narrowing integers | Implicit | Explicit; `as` truncates silently | Use `try_from` unless truncation is intended |
+| Float to int | Undefined behavior if out of range | `as` saturates; NaN becomes 0 | Test out-of-range and NaN inputs |
+| Mixed signed/unsigned arithmetic | Implicit conversion | Compile error | Reproduce the C++ conversion deliberately, do not just add `as` |
+| Member destruction order | Reverse of declaration | Declaration order | Reorder fields, or use `ManuallyDrop`, when order matters |
+| Local destruction order | Reverse of declaration | Reverse of declaration | None |
+| Hash iteration order | Implementation-defined, often repeatable | `HashMap` is randomized per instance | Use `BTreeMap` or sort before output |
+| Out-of-bounds `v[i]` | Undefined behavior | Panics | Use `get` where the C++ caller tolerated bad indices |
+| `char` signedness | Platform-dependent | `u8` or `i8`; `char` is a Unicode scalar | Use `u8`, or `c_char` at the boundary |
+
+Differential tests should compare debug and release Rust builds against C++, since overflow behavior differs between them.
+
 ## Performance Gates
 
 1. Compare Rust and C++ on the same representative workloads.
@@ -55,14 +75,22 @@ Apply progressively stronger verification based on risk level:
 | Lint | `cargo clippy -- -D warnings` | Every PR (block merge on warnings) |
 | Property tests | `proptest` / `quickcheck` | Parsing, encoding, math-heavy logic |
 | Fuzzing | `cargo-fuzz` / `bolero` | Parser boundaries, format handlers, FFI layers |
-| Miri | `cargo +nightly miri test` | Any code using `unsafe` |
+| Miri | `cargo +nightly miri test` | Pure-Rust `unsafe` code (see limits below) |
 | Formal verification | Kani | Critical unsafe code, security-sensitive paths |
+
+### Miri Limits
+
+Miri interprets Rust and stops with "unsupported operation: can't call foreign function" when a test calls into C++. Therefore:
+
+1. Structure code so `unsafe` logic can be tested without crossing FFI, and run Miri on those tests.
+2. Skip FFI tests under Miri with `#[cfg_attr(miri, ignore)]`.
+3. Cover the FFI boundary itself with sanitizers and differential fuzzing.
 
 ### Sanitizer Integration for Mixed C++/Rust Builds
 
 When C++ and Rust coexist in the same binary:
 
-1. Compile both with matching sanitizers (`-fsanitize=address` + `-Zsanitizer=address`).
+1. Compile both with matching sanitizers (`-fsanitize=address` + `-Zsanitizer=address`). The Rust flag requires nightly.
 2. Link against the same sanitizer runtime (compiler-rt).
 3. If Rust initializes memory that C++ later reads, the C++ memory sanitizer must know the memory is valid. This requires instrumenting both sides.
 4. Test the FFI boundary layer under sanitizers, not just each side independently.

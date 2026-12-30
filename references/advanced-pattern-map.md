@@ -156,15 +156,14 @@ use std::any::Any;
 
 trait Shape: Any {
     fn area(&self) -> f64;
-    fn as_any(&self) -> &dyn Any;
 }
 
-impl dyn Shape {
-    fn downcast_ref<T: Shape + 'static>(&self) -> Option<&T> {
-        self.as_any().downcast_ref::<T>()
-    }
+fn as_circle(s: &dyn Shape) -> Option<&Circle> {
+    (s as &dyn Any).downcast_ref::<Circle>()
 }
 ```
+
+This relies on trait upcasting (Rust 1.86+). On older toolchains, add an `fn as_any(&self) -> &dyn Any` method to the trait.
 
 Limitations: Requires `'static` lifetime. Can only test for concrete types, not trait implementations.
 
@@ -252,7 +251,7 @@ Using `Rc<RefCell<T>>` to recreate C++'s shared mutable aliasing. This moves saf
 
 ### 5. Ignoring Dependency Explosion
 
-ClickHouse added 672 transitive Rust dependencies for initial integration. Each dependency is a supply chain risk and build time cost.
+A few direct crates can pull in hundreds of transitive ones. ClickHouse had to vendor its Rust dependencies to keep builds hermetic. Each dependency is a supply chain risk and build time cost.
 
 **Fix**:
 - Audit with `cargo-audit` and `cargo-deny`
@@ -264,10 +263,10 @@ ClickHouse added 672 transitive Rust dependencies for initial integration. Each 
 
 | Organization | Scale | Key Takeaway |
 |---|---|---|
-| Google (Android) | 5M lines Rust | Write new code in Rust; let old C++ age out. Memory bugs dropped by 68%. |
+| Google (Android) | OS platform | Write new code in Rust; let old C++ age out. Memory-safety bugs fell below 20% of all vulnerabilities in 2025. |
 | Cloudflare (Pingora) | Replaced NGINX | 70% less CPU, 67% less memory. Serving 1T+ requests/day. |
 | Meta (mobile) | Billions of users | Gradual migration with FFI bridges. Developer happiness cited as a key benefit. |
-| ClickHouse | 1.5M lines C++ | Incremental: Rust for specific modules. Sanitizer integration is critical. |
-| Mozilla (Stylo) | Firefox CSS engine | Keep FFI tight (~10 functions). Deep bidirectional FFI is painful. |
-| Google (Chromium) | Browser engine | CXX works for 92% of functions. "C++ is the ruler" strategy. |
-| Discord | Read States service | 10x perf improvement (from Go, but principles apply). Ownership model eliminated GC issues. |
+| ClickHouse | Large C++ database | Incremental: Rust for specific modules. Sanitizer integration is critical. |
+| Mozilla (Stylo) | Firefox CSS engine | Keep FFI tight. Deep bidirectional FFI is painful. |
+| Google (Chromium) | Browser engine | "C++ is the ruler": focus on new Rust code calling into existing C++. |
+| Discord | Read States service | Ported from Go, not C++, but shows predictable latency without GC pauses. |
