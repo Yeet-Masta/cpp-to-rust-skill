@@ -19,6 +19,8 @@ Use a single build system as the outer driver. Invoke the other language's toolc
 Corrosion is the most mature bridge. It invokes Cargo from CMake with proper target directories and flag propagation.
 
 ```cmake
+set(Rust_TOOLCHAIN "nightly-2026-12-30" CACHE STRING "Rust toolchain used by Corrosion")
+
 include(FetchContent)
 FetchContent_Declare(
     Corrosion
@@ -123,7 +125,7 @@ crate-type = ["staticlib", "cdylib"]
 
 When C++ and Rust coexist, both must be compiled with sanitizers. If Rust initializes memory that C++ later reads, the C++ memory sanitizer must know the memory is valid.
 
-`-Zsanitizer` is an unstable flag, so sanitizer jobs need a nightly toolchain. Keep the project pinned to stable and use a separate, date-pinned nightly in the sanitizer CI job only.
+`-Zsanitizer` is an unstable flag, which the pinned nightly toolchain accepts. Load [nightly-toolchain.md](./nightly-toolchain.md) for tested AddressSanitizer, ThreadSanitizer, and MemorySanitizer commands.
 
 1. Pass `-Zsanitizer=address` to rustc alongside `-fsanitize=address` in CFLAGS/CXXFLAGS.
 2. Link against the same sanitizer runtime (compiler-rt vs libasan).
@@ -131,7 +133,7 @@ When C++ and Rust coexist, both must be compiled with sanitizers. If Rust initia
 
 ## Reproducible Builds
 
-1. Pin Rust toolchain version in `rust-toolchain.toml`.
+1. Pin a dated nightly in `rust-toolchain.toml`; plain `nightly` is not reproducible.
 2. Use `Cargo.lock` in version control for applications (not libraries).
 3. Vendor dependencies with `cargo vendor` for air-gapped or deterministic builds.
 4. Audit transitive dependencies with `cargo-audit` and `cargo-deny`.

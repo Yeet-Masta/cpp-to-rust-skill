@@ -1,11 +1,13 @@
 ---
 name: cpp-to-rust-port
-description: Use for systematic migration of C++ libraries (full or partial) to production-grade Rust. Trigger when users ask to port a C/C++ codebase, rewrite selected modules, replace pointer-heavy/OOP-heavy designs with ownership-based Rust APIs, preserve behavior and performance, design incremental FFI bridges, set up mixed C++/Rust build systems, port concurrent or template-heavy code, or enforce advanced semantic Rust patterns (traits, enums, typestate, error taxonomy, unsafe encapsulation, and concurrency correctness).
+description: Use for systematic migration of C++ libraries (full or partial) to production-grade Rust. Trigger when users ask to port a C/C++ codebase, rewrite selected modules, replace pointer-heavy/OOP-heavy designs with ownership-based Rust APIs, preserve behavior and performance, design incremental FFI bridges, set up mixed C++/Rust build systems, port concurrent or template-heavy code, or enforce advanced semantic Rust patterns (traits, enums, typestate, error taxonomy, unsafe encapsulation, and concurrency correctness). This variant targets projects that build with the nightly Rust compiler.
 ---
 
 # C++ to Rust Porting Skill
 
 Execute C++ to Rust migrations with a parity-first, safety-first workflow. Port only the required surface area unless the user explicitly asks for a full rewrite.
+
+This variant assumes the project builds with nightly Rust. If the project must build on stable, tell the user and avoid every `#![feature(...)]` and `-Z` flag described here.
 
 ## Choose Porting Scope First
 
@@ -33,10 +35,19 @@ Load [perf-and-parity.md](./references/perf-and-parity.md) for test gates, the b
 1. Pick one build system as the outer orchestrator (CMake, Bazel, or Cargo).
 2. Integrate the other language's toolchain via plugin or subprocess (Corrosion for CMake, rules_rust for Bazel, cc/cmake crates for Cargo-primary).
 3. Match debug/release profiles, sanitizer flags, and CRT linking modes across both languages.
-4. Pin Rust toolchain version in `rust-toolchain.toml` and commit `Cargo.lock`.
+4. Pin a dated nightly (`nightly-YYYY-MM-DD`, never plain `nightly`) in `rust-toolchain.toml` and commit `Cargo.lock`.
 5. Audit transitive dependencies with `cargo-audit` and `cargo-deny` before accepting new crates.
 
 Load [build-system-integration.md](./references/build-system-integration.md) for CMake, Bazel, and Cargo integration recipes.
+
+## Use Nightly Deliberately
+
+1. Use nightly first for verification: sanitizers, Miri, fuzzing, and `-Zrandomize-layout`.
+2. Prefer stable language features. Add a feature gate only with a reason, a tracking issue, and a stable fallback.
+3. Keep feature gates out of public API signatures.
+4. Move the nightly pin in its own PR, and rerun parity and benchmark gates.
+
+Load [nightly-toolchain.md](./references/nightly-toolchain.md) for the toolchain pin, feature gate policy, and tested sanitizer commands.
 
 ## Design Idiomatic Rust APIs, Not Line-by-Line Translations
 
@@ -118,12 +129,13 @@ Load [performance-traps.md](./references/performance-traps.md) for the full perf
 ## Define Completion Gates
 
 1. Functional parity: all characterization, differential, and new Rust tests pass.
-2. Safety parity: `unsafe` blocks are minimal, documented, and reviewed. Miri passes on pure-Rust unsafe code, and sanitizers pass on the FFI boundary (Miri cannot run C++).
+2. Safety parity: `unsafe` blocks are minimal, documented, and reviewed. Miri passes on pure-Rust unsafe code, and ASan, TSan, and MSan pass on the FFI boundary with both languages instrumented (Miri cannot check C++).
 3. Performance parity: no regressions beyond agreed thresholds. Benchmarked in release mode with Criterion.
 4. Operability parity: logging, metrics, and error observability preserved.
 5. Maintenance parity: public Rust APIs are documented and idiomatic.
 6. Supply chain: dependencies audited with `cargo-audit` and `cargo-deny`.
 7. Build system: mixed build compiles cleanly with matching sanitizer and profile flags.
+8. Toolchain: nightly is pinned to a date, and every feature gate has a documented stable fallback.
 
 ## Sources
 

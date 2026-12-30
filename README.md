@@ -2,6 +2,8 @@
 
 Open-source, generic agent skill repository for migrating C++ libraries to idiomatic Rust.
 
+> **Nightly variant.** This branch targets projects that build with the nightly Rust compiler. For stable Rust, use the stable variant of this skill.
+
 This repo contains the `cpp-to-rust-port` skill payload plus lightweight adapter files for common agent runtimes.
 
 ## Repository layout
@@ -23,6 +25,7 @@ cpp-to-rust-skill/
     ├── cpp-rust-pattern-map.md      ← basic + advanced construct translation tables
     ├── cross-agent.md               ← cross-agent adapter design rules
     ├── ffi-and-unsafe-boundaries.md ← FFI safety, binding tool choice, ABI, panics and exceptions
+    ├── nightly-toolchain.md         ← pinned nightly, feature gates, sanitizers, Miri
     ├── perf-and-parity.md           ← test gates, behavior differences, differential testing, sanitizers
     ├── performance-traps.md         ← cloning, iterators, enum bloat, FFI overhead, allocations
     ├── porting-playbook.md          ← phase-by-phase migration workflow

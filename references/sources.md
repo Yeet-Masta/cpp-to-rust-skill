@@ -31,6 +31,13 @@ Last updated: 2026-12-30
 - cc crate (compile C/C++ from build.rs): [docs.rs/cc](https://docs.rs/cc/)
 - cmake crate (invoke CMake from build.rs): [docs.rs/cmake](https://docs.rs/cmake/)
 
+## Nightly toolchain
+
+- The Unstable Book (feature gates and `-Z` flags): [doc.rust-lang.org/nightly/unstable-book](https://doc.rust-lang.org/nightly/unstable-book/)
+- rustc sanitizer documentation: [unstable-book/sanitizer](https://doc.rust-lang.org/nightly/unstable-book/compiler-flags/sanitizer.html)
+- rustup toolchain files: [rust-lang.github.io/rustup/overrides](https://rust-lang.github.io/rustup/overrides.html)
+- Sanitizer stabilization goal: [goals.rust-lang.org](https://goals.rust-lang.org/2026/stabilization-of-sanitizer-support.html)
+
 ## Quality, verification, and testing
 
 - cargo-fuzz (coverage-guided fuzzing): [rust-fuzz.github.io/book/cargo-fuzz.html](https://rust-fuzz.github.io/book/cargo-fuzz.html)

@@ -98,7 +98,7 @@ template <typename T> struct Serializer { /* generic */ };
 template <> struct Serializer<std::string> { /* specialized */ };
 ```
 
-Rust: Full specialization is unstable. Workarounds:
+Rust: Full `specialization` is unstable and unsound; avoid it even on nightly. `min_specialization` is a restricted nightly option for a generic default plus overrides (see [nightly-toolchain.md](./nightly-toolchain.md)). Prefer these stable approaches first:
 
 1. **Separate trait impls** — Implement the trait differently for each type.
 2. **Sealed traits** — Use a private module to control who can implement a trait.

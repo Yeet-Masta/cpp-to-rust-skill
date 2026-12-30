@@ -31,7 +31,7 @@ Use this map when translating architecture and semantics, not just syntax.
 | SFINAE / `enable_if` / Concepts | Trait bounds + where clauses | Clearer error messages by design. |
 | Variadic templates | `macro_rules!` / proc macros / tuple impls | Rust has no variadic generics (RFC #376 open). |
 | Expression templates | Lazy eval types + proc macros | No direct equivalent; redesign or wrap existing crate. |
-| Template specialization | Separate trait impls / sealed traits / newtypes | Full specialization is unstable in Rust. |
+| Template specialization | Separate trait impls / sealed traits / newtypes | Prefer these; `min_specialization` is a nightly-only last resort. |
 | `dynamic_cast` / RTTI | Enum dispatch (preferred), `Any` trait, trait objects | Eliminate runtime type checks where possible. |
 | `#define` constants | `const` or `static` | Prefer `const` for compile-time values. |
 | Function-like macros | Generic functions, `macro_rules!`, proc macros | Replace with generics first; macros as last resort. |

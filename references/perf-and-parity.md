@@ -75,7 +75,7 @@ Apply progressively stronger verification based on risk level:
 | Lint | `cargo clippy -- -D warnings` | Every PR (block merge on warnings) |
 | Property tests | `proptest` / `quickcheck` | Parsing, encoding, math-heavy logic |
 | Fuzzing | `cargo-fuzz` / `bolero` | Parser boundaries, format handlers, FFI layers |
-| Miri | `cargo +nightly miri test` | Pure-Rust `unsafe` code (see limits below) |
+| Miri | `cargo miri test` | Pure-Rust `unsafe` code (see limits below) |
 | Formal verification | Kani | Critical unsafe code, security-sensitive paths |
 
 ### Miri Limits
@@ -85,12 +85,13 @@ Miri interprets Rust and stops with "unsupported operation: can't call foreign f
 1. Structure code so `unsafe` logic can be tested without crossing FFI, and run Miri on those tests.
 2. Skip FFI tests under Miri with `#[cfg_attr(miri, ignore)]`.
 3. Cover the FFI boundary itself with sanitizers and differential fuzzing.
+4. `-Zmiri-native-lib` can call simple C functions, but it does not check them. See [nightly-toolchain.md](./nightly-toolchain.md).
 
 ### Sanitizer Integration for Mixed C++/Rust Builds
 
 When C++ and Rust coexist in the same binary:
 
-1. Compile both with matching sanitizers (`-fsanitize=address` + `-Zsanitizer=address`). The Rust flag requires nightly.
+1. Compile both with matching sanitizers (`-fsanitize=address` + `-Zsanitizer=address`). Load [nightly-toolchain.md](./nightly-toolchain.md) for tested commands.
 2. Link against the same sanitizer runtime (compiler-rt).
 3. If Rust initializes memory that C++ later reads, the C++ memory sanitizer must know the memory is valid. This requires instrumenting both sides.
 4. Test the FFI boundary layer under sanitizers, not just each side independently.
